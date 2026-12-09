@@ -4,6 +4,7 @@
 
 - Massively simplify types. **Requires typescript 5.7+.** All input and return types
   have dropped temporary TArg / TRet wrappers, which ensured work on older typescript 5.6.
+- Update scure-base to 2.5.1
 
 ## 0.11.1 (2026-08-29)
 
