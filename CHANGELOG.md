@@ -1,5 +1,10 @@
 # Changelog for micro-packed
 
+## 0.12.0 (2026-12-09)
+
+- Massively simplify types. **Requires typescript 5.7+.** All input and return types
+  have dropped temporary TArg / TRet wrappers, which ensured work on older typescript 5.6.
+
 ## 0.11.1 (2026-08-29)
 
 - Update scure-base to 2.4
