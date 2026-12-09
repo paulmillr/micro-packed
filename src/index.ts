@@ -114,7 +114,7 @@ function isBytes(a: unknown): a is Bytes {
  * @param arrays Array of Uint8Array elements
  * @returns Concatenated Uint8Array
  */
-function concatBytes(...arrays: Uint8Array[]): Uint8Array {
+function concatBytes(...arrays: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let sum = 0;
   for (let i = 0; i < arrays.length; i++) {
     const a = arrays[i];
@@ -444,7 +444,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
       if (first !== undefined && first === last) {
         if (!canSet(first, (FULL_MASK >>> (BITS - len)) << (BITS - len - pos))) return false;
       } else {
-        if (first !== undefined && !canSet(first, FULL_MASK >>> pos % BITS)) return false;
+        if (first !== undefined && !canSet(first, FULL_MASK >>> (pos % BITS))) return false;
         const start = first !== undefined ? first + 1 : pos / BITS;
         const end = last !== undefined ? last : lastPos / BITS;
         for (let i = start; i < end; i++) if (!canSet(i, FULL_MASK)) return false;
@@ -462,7 +462,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
       );
     if (first !== undefined) {
       // first chunk
-      if (!Bitset.set(bs, first, FULL_MASK >>> pos % BITS, allowRewrite)) return false;
+      if (!Bitset.set(bs, first, FULL_MASK >>> (pos % BITS), allowRewrite)) return false;
     }
     // middle chunks
     const start = first !== undefined ? first + 1 : pos / BITS;
