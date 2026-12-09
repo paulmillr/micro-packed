@@ -218,7 +218,7 @@ export interface BytesCoder<T> extends Coder<T, Bytes> {
    * @param data - Value to encode.
    * @returns Encoded bytes.
    */
-  encode: (data: T) => Bytes;
+  encode: (data: T) => Uint8Array<ArrayBuffer>;
   /**
    * Decodes a byte array into a value.
    * @param data - Bytes to decode.
@@ -929,7 +929,7 @@ class _Writer implements Writer {
     const pos = this.carve(1);
     this.chunk![pos] = b;
   }
-  finish(clean = true): Bytes {
+  finish(clean = true): Uint8Array<ArrayBuffer> {
     if (this.finished) throw this.err('buffer: finished');
     if (this.bitPos) throw this.err('buffer: ends with non-empty bit buffer');
     // Can't use concatBytes, because it limits amount of arguments (65K).
@@ -1004,7 +1004,7 @@ class _Writer implements Writer {
   }
 }
 // Immutable LE<->BE
-const swapEndianness = (b: Bytes): Bytes => Uint8Array.from(b).reverse();
+const swapEndianness = (b: Bytes): Uint8Array<ArrayBuffer> => Uint8Array.from(b).reverse();
 function checkMinimalBigintBytes(
   value: Bytes,
   le: boolean,
@@ -1048,10 +1048,10 @@ function _wrap<T>(inner: BytesCoderStream<T>): CoderType<T> {
     encodeStream: _inner.encodeStream,
     decodeStream: _inner.decodeStream,
     size: _inner.size,
-    encode: (value: T): Bytes => {
+    encode: (value: T): Uint8Array<ArrayBuffer> => {
       const w = new _Writer();
       _inner.encodeStream(w, value);
-      return w.finish() as Bytes;
+      return w.finish();
     },
     decode: (data: Bytes, opts: ReaderOpts = {}): T => {
       if (!isBytes(data)) throw new TypeError(`decode: expected Uint8Array, got ${typeof data}`);
@@ -1755,7 +1755,7 @@ export const I8: CoderType<number> = /* @__PURE__ */ Object.freeze(
 );
 
 // Floats
-const canonicalNaN = (len: 4 | 8, le: boolean): Bytes => {
+const canonicalNaN = (len: 4 | 8, le: boolean): Uint8Array<ArrayBuffer> => {
   const buf = new Uint8Array(len);
   const v = createView(buf);
   if (len === 4) v.setFloat32(0, NaN, le);
