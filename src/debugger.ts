@@ -7,8 +7,6 @@ import {
   type Bytes,
   type CoderType,
   type Reader,
-  type TArg,
-  type TRet,
   type Writer,
 } from './index.ts';
 
@@ -88,19 +86,19 @@ const DebugReader = /* @__PURE__ */ (() =>
     }
   })();
 
-function toBytes(data: TArg<string | Bytes>): TRet<Bytes> {
-  if (utils.isBytes(data)) return data as TRet<Bytes>;
+function toBytes(data: string | Bytes): Bytes {
+  if (utils.isBytes(data)) return data as Bytes;
   if (typeof data !== 'string') throw new Error('PD: data should be string or Uint8Array');
   // Lowercase hex byte dumps such as "cafebabe" are also valid base64, so give them precedence.
-  if (!(data.length % 2) && /^[0-9a-f]+$/.test(data)) return hex.decode(data) as TRet<Bytes>;
+  if (!(data.length % 2) && /^[0-9a-f]+$/.test(data)) return hex.decode(data) as Bytes;
   try {
-    return base64.decode(data) as TRet<Bytes>;
+    return base64.decode(data) as Bytes;
   } catch (e) {}
   throw new Error(`PD: data has unknown string format: ${data}`);
 }
 
-type DebugData = { path: string; data: TRet<Bytes>; value?: any };
-function mapData(lst: DebugPath[], data: TArg<Bytes>): TRet<DebugData[]> {
+type DebugData = { path: string; data: Bytes; value?: any };
+function mapData(lst: DebugPath[], data: Bytes): DebugData[] {
   // DebugReader should emit a contiguous ordered partition of the input.
   let end = 0;
   const res: DebugData[] = [];
@@ -109,13 +107,13 @@ function mapData(lst: DebugPath[], data: TArg<Bytes>): TRet<DebugData[]> {
     if (elm.end === undefined) throw new Error(`PD: elm.end is undefined=${elm}`);
     res.push({
       path: elm.path,
-      data: Uint8Array.from(data.subarray(elm.start, elm.end)) as TRet<Bytes>,
+      data: Uint8Array.from(data.subarray(elm.start, elm.end)) as Bytes,
       value: elm.value,
     });
     end = elm.end;
   }
   if (end !== data.length) throw new Error('PD: not all data mapped');
-  return res as TRet<DebugData[]>;
+  return res as DebugData[];
 }
 
 function chrWidth(s: string): number {
@@ -197,7 +195,7 @@ export function table(data: any[]): void {
   console.log(res.join(nl));
 }
 
-function fmtData(data: TArg<Bytes>, perLine = 8) {
+function fmtData(data: Bytes, perLine = 8) {
   const res = [];
   for (let i = 0; i < data.length; i += perLine) {
     res.push(hex.encode(data.subarray(i, i + perLine)));
@@ -231,7 +229,7 @@ function fmtValue(value: any) {
  */
 export function decode(
   coder: CoderType<any>,
-  data: TArg<string | Bytes>,
+  data: string | Bytes,
   forcePrint = false
 ): ReturnType<(typeof coder)['decode']> {
   data = toBytes(data);
@@ -262,7 +260,7 @@ export function decode(
   return res;
 }
 
-function getMap(coder: CoderType<any>, data: TArg<string | Bytes>) {
+function getMap(coder: CoderType<any>, data: string | Bytes) {
   data = toBytes(data);
   const r = new DebugReader(data);
   coder.decodeStream(r);
@@ -271,7 +269,7 @@ function getMap(coder: CoderType<any>, data: TArg<string | Bytes>) {
   return mapData(r.debugLst, data);
 }
 
-function diffData(a: TArg<Bytes>, e: TArg<Bytes>) {
+function diffData(a: Bytes, e: Bytes) {
   const len = Math.max(a.length, e.length);
   let outA = '',
     outE = '';
@@ -292,7 +290,7 @@ function diffPath(a: string, e: string) {
   if (a === e) return a;
   return `A: ${red}${a}${reset}${nl}E: ${green}${e}${reset}`;
 }
-function diffLength(a: TArg<Bytes>, e: TArg<Bytes>) {
+function diffLength(a: Bytes, e: Bytes) {
   const [aLen, eLen] = [a.length, e.length];
   if (aLen === eLen) return aLen;
   return `A: ${red}${aLen}${reset}${nl}E: ${green}${eLen}${reset}`;
@@ -322,8 +320,8 @@ function diffValue(a: any, e: any) {
  */
 export function diff(
   coder: CoderType<any>,
-  actual: TArg<string | Bytes>,
-  expected: TArg<string | Bytes>,
+  actual: string | Bytes,
+  expected: string | Bytes,
   skipSame = true
 ): void {
   // @ts-ignore
@@ -368,15 +366,15 @@ export function diff(
  */
 export function debug<T>(inner: CoderType<T>): CoderType<T> {
   if (!utils.isCoder(inner)) throw new Error(`debug: invalid inner value ${inner}`);
-  const log = (name: string, rw: TArg<Reader | Writer>, value: any) => {
+  const log = (name: string, rw: Reader | Writer, value: any) => {
     // @ts-ignore
     console.log(`DEBUG/${name}(${_TEST.Path.path(rw.stack)}):`, { type: typeof value, value });
     return value;
   };
   return coderWrap({
     size: inner.size,
-    encodeStream: (w: TArg<Writer>, value: T) => inner.encodeStream(w, log('encode', w, value)),
-    decodeStream: (r: TArg<Reader>): T => log('decode', r, inner.decodeStream(r)),
+    encodeStream: (w: Writer, value: T) => inner.encodeStream(w, log('encode', w, value)),
+    decodeStream: (r: Reader): T => log('decode', r, inner.decodeStream(r)),
   });
 }
 

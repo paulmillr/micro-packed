@@ -1,4 +1,3 @@
-import type { TArg, TRet } from '@scure/base';
 import { hex as baseHex, utf8, type Coder as BaseCoder } from '@scure/base';
 export type { TArg, TRet } from '@scure/base';
 
@@ -42,16 +41,9 @@ Exports can be groupped like this:
 - Debugger
 */
 
-/**
- * Shortcut to zero-length (empty) byte array.
- * Keep public Bytes typing, not TRet<Bytes>, so variables inferred from this
- * constant can later accept caller-owned Bytes backed by any ArrayBufferLike.
- */
+/** Shortcut to zero-length (empty) byte array. */
 export const EMPTY: Bytes = /* @__PURE__ */ Uint8Array.of();
-/**
- * Shortcut to one-element (element is 0) byte array.
- * Keep the same public Bytes typing rationale as EMPTY.
- */
+/** Shortcut to one-element (element is 0) byte array. */
 export const NULL: Bytes = /* @__PURE__ */ Uint8Array.of(0);
 /** Prototype-sensitive names cannot roundtrip as normal fields on plain decoded objects. */
 const restrictedKeys = /* @__PURE__ */ new Set(['__proto__', 'constructor', 'prototype']);
@@ -63,13 +55,13 @@ const validateFieldName = (name: unknown, label: string): void => {
 };
 
 /** Checks if two Uint8Arrays are equal. Not constant-time. */
-function equalBytes(a: TArg<Uint8Array>, b: TArg<Uint8Array>): boolean {
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
-type BytesFinder = (data: TArg<Uint8Array>, pos?: number) => number | undefined;
-function createFindBytes(needle: TArg<Uint8Array>): TRet<BytesFinder> {
+type BytesFinder = (data: Uint8Array, pos?: number) => number | undefined;
+function createFindBytes(needle: Uint8Array): BytesFinder {
   if (needle.length === 1) {
     const byte = needle[0];
     return (data, pos = 0) => {
@@ -92,7 +84,7 @@ function createFindBytes(needle: TArg<Uint8Array>): TRet<BytesFinder> {
     return undefined;
   };
 }
-const findBytes = (needle: TArg<Uint8Array>, data: TArg<Uint8Array>, pos = 0): number | undefined =>
+const findBytes = (needle: Uint8Array, data: Uint8Array, pos = 0): number | undefined =>
   createFindBytes(needle)(data, pos);
 /** Compares values used as encoded-domain constants; byte arrays compare by contents. */
 function equal(a: unknown, b: unknown): boolean {
@@ -122,7 +114,7 @@ function isBytes(a: unknown): a is Bytes {
  * @param arrays Array of Uint8Array elements
  * @returns Concatenated Uint8Array
  */
-function concatBytes(...arrays: TArg<Uint8Array[]>): TRet<Uint8Array> {
+function concatBytes(...arrays: Uint8Array[]): Uint8Array<ArrayBuffer> {
   let sum = 0;
   for (let i = 0; i < arrays.length; i++) {
     const a = arrays[i];
@@ -142,8 +134,7 @@ function concatBytes(...arrays: TArg<Uint8Array[]>): TRet<Uint8Array> {
  * @param arr - bytes
  * @returns DataView
  */
-const createView = (arr: TArg<Uint8Array>) =>
-  new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+const createView = (arr: Uint8Array) => new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
 const _0n = /* @__PURE__ */ BigInt(0);
 const _1n = /* @__PURE__ */ BigInt(1);
 const _2n = /* @__PURE__ */ BigInt(2);
@@ -180,15 +171,15 @@ const hasOwn = (obj: object, key: PropertyKey): boolean =>
  * utils.equalBytes(utils.concatBytes(left, right), Uint8Array.of(1, 2));
  * ```
  */
-export const utils: TRet<{
+export const utils: {
   equalBytes: typeof equalBytes;
   isBytes: typeof isBytes;
   isCoder: typeof isCoder;
   checkBounds: typeof checkBounds;
   concatBytes: typeof concatBytes;
-  createView: (arr: TArg<Uint8Array>) => DataView;
+  createView: (arr: Uint8Array) => DataView;
   isPlainObject: typeof isPlainObject;
-}> = /* @__PURE__ */ Object.freeze({
+} = /* @__PURE__ */ Object.freeze({
   equalBytes,
   isBytes,
   isCoder,
@@ -227,7 +218,7 @@ export interface BytesCoder<T> extends Coder<T, Bytes> {
    * @param data - Value to encode.
    * @returns Encoded bytes.
    */
-  encode: (data: T) => Bytes;
+  encode: (data: T) => Uint8Array<ArrayBuffer>;
   /**
    * Decodes a byte array into a value.
    * @param data - Bytes to decode.
@@ -293,7 +284,7 @@ const lengthCoder = (len: Length) => {
   if (typeof len === 'number' && len < 0) throw new Error(`lengthCoder: wrong length=${len}`);
   if (isBytes(len) && !len.length) throw new Error('lengthCoder: empty terminator');
   return {
-    encodeStream(w: TArg<Writer>, value: number | null) {
+    encodeStream(w: Writer, value: number | null) {
       if (len === null) return;
       if (isCoder(len)) return len.encodeStream(w, value);
       let byteLen;
@@ -303,7 +294,7 @@ const lengthCoder = (len: Length) => {
       if (!isNum(byteLen) || byteLen < 0 || byteLen !== value)
         throw w.err(`Wrong length: ${byteLen} len=${len} exp=${value} (${typeof value})`);
     },
-    decodeStream(r: TArg<Reader>) {
+    decodeStream(r: Reader) {
       let byteLen;
       if (isCoder(len)) byteLen = len.decodeStream(r);
       else if (typeof len === 'number') byteLen = len;
@@ -378,10 +369,9 @@ const Bitset = /* @__PURE__ */ Object.freeze({
     return Math.ceil(len / 32);
   },
   create: (len: number) => new Uint32Array(Bitset.len(len)),
-  clean: (bs: TArg<Uint32Array>) => bs.fill(0),
-  debug: (bs: TArg<Uint32Array>) =>
-    Array.from(bs).map((i) => (i >>> 0).toString(2).padStart(32, '0')),
-  checkLen: (bs: TArg<Uint32Array>, len: number) => {
+  clean: (bs: Uint32Array) => bs.fill(0),
+  debug: (bs: Uint32Array) => Array.from(bs).map((i) => (i >>> 0).toString(2).padStart(32, '0')),
+  checkLen: (bs: Uint32Array, len: number) => {
     if (Bitset.len(len) === bs.length) return;
     throw new Error(`wrong length=${bs.length}. Expected: ${Bitset.len(len)}`);
   },
@@ -391,7 +381,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
     if (!isNum(len) || len < 0) throw new Error(`wrong len=${len}`);
     if (pos > bsLen - len) throw new Error(`wrong range=${pos}/${len} of ${bsLen}`);
   },
-  set: (bs: TArg<Uint32Array>, chunk: number, value: number, allowRewrite = true) => {
+  set: (bs: Uint32Array, chunk: number, value: number, allowRewrite = true) => {
     if (!isNum(chunk) || chunk < 0 || chunk >= bs.length) return false;
     if (!allowRewrite && (bs[chunk] & value) !== 0) return false;
     bs[chunk] |= value;
@@ -401,7 +391,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
     chunk: Math.floor((pos + i) / 32),
     mask: 1 << (32 - ((pos + i) % 32) - 1),
   }),
-  indices: (bs: TArg<Uint32Array>, len: number, invert = false) => {
+  indices: (bs: Uint32Array, len: number, invert = false) => {
     Bitset.checkLen(bs, len);
     const { FULL_MASK, BITS } = Bitset;
     const left = BITS - (len % BITS);
@@ -430,17 +420,11 @@ const Bitset = /* @__PURE__ */ Object.freeze({
     }
     return res;
   },
-  rangeDebug: (bs: TArg<Uint32Array>, len: number, invert = false) =>
+  rangeDebug: (bs: Uint32Array, len: number, invert = false) =>
     `[${Bitset.range(Bitset.indices(bs, len, invert))
       .map((i) => `(${i.pos}/${i.length})`)
       .join(', ')}]`,
-  setRange: (
-    bs: TArg<Uint32Array>,
-    bsLen: number,
-    pos: number,
-    len: number,
-    allowRewrite = true
-  ) => {
+  setRange: (bs: Uint32Array, bsLen: number, pos: number, len: number, allowRewrite = true) => {
     Bitset.chunkLen(bsLen, pos, len);
     // Empty ranges are valid reader-bookkeeping no-ops; mask math below assumes at least one bit.
     if (len === 0) return true;
@@ -460,7 +444,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
       if (first !== undefined && first === last) {
         if (!canSet(first, (FULL_MASK >>> (BITS - len)) << (BITS - len - pos))) return false;
       } else {
-        if (first !== undefined && !canSet(first, FULL_MASK >>> pos % BITS)) return false;
+        if (first !== undefined && !canSet(first, FULL_MASK >>> (pos % BITS))) return false;
         const start = first !== undefined ? first + 1 : pos / BITS;
         const end = last !== undefined ? last : lastPos / BITS;
         for (let i = start; i < end; i++) if (!canSet(i, FULL_MASK)) return false;
@@ -478,7 +462,7 @@ const Bitset = /* @__PURE__ */ Object.freeze({
       );
     if (first !== undefined) {
       // first chunk
-      if (!Bitset.set(bs, first, FULL_MASK >>> pos % BITS, allowRewrite)) return false;
+      if (!Bitset.set(bs, first, FULL_MASK >>> (pos % BITS), allowRewrite)) return false;
     }
     // middle chunks
     const start = first !== undefined ? first + 1 : pos / BITS;
@@ -945,7 +929,7 @@ class _Writer implements Writer {
     const pos = this.carve(1);
     this.chunk![pos] = b;
   }
-  finish(clean = true): Bytes {
+  finish(clean = true): Uint8Array<ArrayBuffer> {
     if (this.finished) throw this.err('buffer: finished');
     if (this.bitPos) throw this.err('buffer: ends with non-empty bit buffer');
     // Can't use concatBytes, because it limits amount of arguments (65K).
@@ -1020,9 +1004,9 @@ class _Writer implements Writer {
   }
 }
 // Immutable LE<->BE
-const swapEndianness = (b: TArg<Bytes>): TRet<Bytes> => Uint8Array.from(b).reverse();
+const swapEndianness = (b: Bytes): Uint8Array<ArrayBuffer> => Uint8Array.from(b).reverse();
 function checkMinimalBigintBytes(
-  value: TArg<Bytes>,
+  value: Bytes,
   le: boolean,
   signed: boolean,
   err: (msg: string) => Error
@@ -1056,7 +1040,7 @@ function checkBounds(value: bigint, bits: bigint, signed: boolean): void {
   }
 }
 
-function _wrap<T>(inner: TArg<BytesCoderStream<T>>): CoderType<T> {
+function _wrap<T>(inner: BytesCoderStream<T>): CoderType<T> {
   const _inner = inner as BytesCoderStream<T>;
   return {
     // NOTE: we cannot export validate here, since it is likely mistake.
@@ -1064,12 +1048,12 @@ function _wrap<T>(inner: TArg<BytesCoderStream<T>>): CoderType<T> {
     encodeStream: _inner.encodeStream,
     decodeStream: _inner.decodeStream,
     size: _inner.size,
-    encode: (value: T): TRet<Bytes> => {
+    encode: (value: T): Uint8Array<ArrayBuffer> => {
       const w = new _Writer();
       _inner.encodeStream(w, value);
-      return w.finish() as TRet<Bytes>;
+      return w.finish();
     },
-    decode: (data: TArg<Bytes>, opts: ReaderOpts = {}): T => {
+    decode: (data: Bytes, opts: ReaderOpts = {}): T => {
       if (!isBytes(data)) throw new TypeError(`decode: expected Uint8Array, got ${typeof data}`);
       const r = new _Reader(data, opts);
       const res = _inner.decodeStream(r);
@@ -1103,7 +1087,7 @@ export function validate<T>(inner: CoderType<T>, fn: Validate<T>): CoderType<T> 
   if (typeof fn !== 'function') throw new TypeError('validate: fn should be function');
   return _wrap({
     size: inner.size,
-    encodeStream: (w: TArg<Writer>, value: T) => {
+    encodeStream: (w: Writer, value: T) => {
       let res;
       try {
         res = fn(value);
@@ -1114,7 +1098,7 @@ export function validate<T>(inner: CoderType<T>, fn: Validate<T>): CoderType<T> 
       }
       inner.encodeStream(w, res);
     },
-    decodeStream: (r: TArg<Reader>): T => {
+    decodeStream: (r: Reader): T => {
       const res = inner.decodeStream(r);
       try {
         return fn(res);
@@ -1148,9 +1132,6 @@ export function validate<T>(inner: CoderType<T>, fn: Validate<T>): CoderType<T> 
  * });
  * ```
  */
-// Keep this as a plain contextual object type instead of TArg<>/TRet<> helpers:
-// recursive object mapping breaks unannotated encodeStream/decodeStream parameters,
-// and _wrap() already returns the CoderType<T> shape without byte-array normalization.
 export const wrap = <T>(inner: {
   size?: number;
   encodeStream: (w: Writer, value: T) => void;
@@ -1458,8 +1439,8 @@ export const bits = (len: number): CoderType<number> => {
   if (!isNum(len) || len < 0 || len > 32)
     throw new Error(`bits: wrong length ${len} (${typeof len})`);
   return wrap({
-    encodeStream: (w: TArg<Writer>, value: number) => w.bits(value, len),
-    decodeStream: (r: TArg<Reader>): number => r.bits(len),
+    encodeStream: (w: Writer, value: number) => w.bits(value, len),
+    decodeStream: (r: Reader): number => r.bits(len),
     validate: (value: number) => {
       if (!isNum(value)) throw new Error(`bits: wrong value ${value}`);
       return value;
@@ -1515,7 +1496,7 @@ export const bigint = (
   const signBit = _2n ** (_8n * bLen - _1n);
   return wrap({
     size: sized ? size : undefined,
-    encodeStream: (w: TArg<Writer>, value: bigint) => {
+    encodeStream: (w: Writer, value: bigint) => {
       const zero = value === _0n;
       if (signed && value < 0) value = value | signBit;
       // Fill big-endian in place; trimming below relies on BE order.
@@ -1542,7 +1523,7 @@ export const bigint = (
       }
       w.bytes(le ? res.reverse() : res);
     },
-    decodeStream: (r: TArg<Reader>): bigint => {
+    decodeStream: (r: Reader): bigint => {
       // TODO: for le we can read until first zero?
       const value = r.bytes(sized ? size : Math.min(size, r.leftBytes));
       if (!sized && minimal) checkMinimalBigintBytes(value, le, signed, (msg) => r.err(msg));
@@ -1665,9 +1646,9 @@ type ViewCoder = {
 const view = (len: number, opts: ViewCoder) =>
   wrap({
     size: len,
-    encodeStream: (w: TArg<Writer>, value: number) =>
+    encodeStream: (w: Writer, value: number) =>
       (w as _Writer).writeView(len, (view, pos) => opts.write(view, pos, value)),
-    decodeStream: (r: TArg<Reader>) => (r as _Reader).readView(len, opts.read),
+    decodeStream: (r: Reader) => (r as _Reader).readView(len, opts.read),
     validate: (value: number) => {
       if (typeof value !== 'number')
         throw new TypeError(`viewCoder: expected number, got ${typeof value}`);
@@ -1774,7 +1755,7 @@ export const I8: CoderType<number> = /* @__PURE__ */ Object.freeze(
 );
 
 // Floats
-const canonicalNaN = (len: 4 | 8, le: boolean): TRet<Bytes> => {
+const canonicalNaN = (len: 4 | 8, le: boolean): Uint8Array<ArrayBuffer> => {
   const buf = new Uint8Array(len);
   const v = createView(buf);
   if (len === 4) v.setFloat32(0, NaN, le);
@@ -1786,11 +1767,11 @@ const f32 = (le = false) => {
   const nanBits = createView(nan).getUint32(0, le);
   return wrap({
     size: 4,
-    encodeStream: (w: TArg<Writer>, value: number) => {
-      if (Number.isNaN(value)) return w.bytes(nan as TRet<Bytes>);
+    encodeStream: (w: Writer, value: number) => {
+      if (Number.isNaN(value)) return w.bytes(nan as Bytes);
       return (w as _Writer).writeView(4, (view, pos) => view.setFloat32(pos, value, le));
     },
-    decodeStream: (r: TArg<Reader>): number => {
+    decodeStream: (r: Reader): number => {
       const _r = r as _Reader;
       return _r.readView(4, (view, pos) => {
         const value = view.getFloat32(pos, le);
@@ -1814,11 +1795,11 @@ const f64 = (le = false) => {
   const nanRight = createView(nan).getUint32(4, le);
   return wrap({
     size: 8,
-    encodeStream: (w: TArg<Writer>, value: number) => {
-      if (Number.isNaN(value)) return w.bytes(nan as TRet<Bytes>);
+    encodeStream: (w: Writer, value: number) => {
+      if (Number.isNaN(value)) return w.bytes(nan as Bytes);
       return (w as _Writer).writeView(8, (view, pos) => view.setFloat64(pos, value, le));
     },
-    decodeStream: (r: TArg<Reader>): number => {
+    decodeStream: (r: Reader): number => {
       const _r = r as _Reader;
       return _r.readView(8, (view, pos) => {
         const value = view.getFloat64(pos, le);
@@ -1850,8 +1831,8 @@ export const F64LE: CoderType<number> = /* @__PURE__ */ Object.freeze(/* @__PURE
 export const bool: CoderType<boolean> = /* @__PURE__ */ Object.freeze(
   /* @__PURE__ */ wrap({
     size: 1,
-    encodeStream: (w: TArg<Writer>, value: boolean) => w.byte(value ? 1 : 0),
-    decodeStream: (r: TArg<Reader>): boolean => {
+    encodeStream: (w: Writer, value: boolean) => w.byte(value ? 1 : 0),
+    decodeStream: (r: Reader): boolean => {
       const value = r.byte();
       if (value !== 0 && value !== 1) throw r.err(`bool: invalid value ${value}`);
       return value === 1;
@@ -1891,16 +1872,16 @@ const createBytes = (len: Length, le = false): CoderType<Bytes> => {
   const _length = lengthCoder(len);
   const _isb = isBytes(len);
   // Snapshot terminator bytes so the precomputed matcher and emitted terminator stay consistent.
-  const terminator = _isb ? (Uint8Array.from(len as Bytes) as TRet<Bytes>) : undefined;
+  const terminator = _isb ? (Uint8Array.from(len as Bytes) as Bytes) : undefined;
   const findTerminator = terminator && terminator.length ? createFindBytes(terminator) : undefined;
   return wrap({
     size: typeof len === 'number' ? len : undefined,
-    encodeStream: (w: TArg<Writer>, value: TArg<Bytes>) => {
+    encodeStream: (w: Writer, value: Bytes) => {
       if (!_isb) _length.encodeStream(w, value.length);
-      w.bytes((le ? swapEndianness(value) : value) as TRet<Bytes>);
+      w.bytes((le ? swapEndianness(value) : value) as Bytes);
       if (terminator) w.bytes(terminator);
     },
-    decodeStream: (r: TArg<Reader>): TRet<Bytes> => {
+    decodeStream: (r: Reader): Bytes => {
       let bytes: Bytes;
       if (terminator) {
         const tPos = r.find(terminator);
@@ -1911,9 +1892,9 @@ const createBytes = (len: Length, le = false): CoderType<Bytes> => {
       } else {
         bytes = r.bytes(len === null ? r.leftBytes : _length.decodeStream(r));
       }
-      return (le ? swapEndianness(bytes) : bytes) as TRet<Bytes>;
+      return (le ? swapEndianness(bytes) : bytes) as Bytes;
     },
-    validate: (value: TArg<Bytes>) => {
+    validate: (value: Bytes) => {
       if (!isBytes(value)) throw new TypeError(`bytes: invalid value ${value}`);
       if (findTerminator) {
         const data = le ? swapEndianness(value) : value;
@@ -2061,7 +2042,7 @@ export function apply<T, F>(inner: CoderType<T>, base: BaseCoder<T, F>): CoderTy
   if (!isBaseCoder(base)) throw new TypeError(`apply: invalid base value ${base}`);
   return wrap({
     size: inner.size,
-    encodeStream: (w: TArg<Writer>, value: F) => {
+    encodeStream: (w: Writer, value: F) => {
       let innerValue;
       try {
         innerValue = base.decode(value);
@@ -2070,7 +2051,7 @@ export function apply<T, F>(inner: CoderType<T>, base: BaseCoder<T, F>): CoderTy
       }
       return inner.encodeStream(w, innerValue);
     },
-    decodeStream: (r: TArg<Reader>): F => {
+    decodeStream: (r: Reader): F => {
       const innerValue = inner.decodeStream(r);
       try {
         return base.encode(innerValue);
@@ -2103,8 +2084,8 @@ export function apply<T, F>(inner: CoderType<T>, base: BaseCoder<T, F>): CoderTy
 export function lazy<T>(fn: () => CoderType<T>): CoderType<T> {
   if (typeof fn !== 'function') throw new TypeError(`lazy: expected function, got ${typeof fn}`);
   return wrap({
-    encodeStream: (w: TArg<Writer>, value: T) => fn().encodeStream(w, value),
-    decodeStream: (r: TArg<Reader>): T => fn().decodeStream(r),
+    encodeStream: (w: Writer, value: T) => fn().encodeStream(w, value),
+    decodeStream: (r: Reader): T => fn().decodeStream(r),
   });
 }
 
@@ -2133,21 +2114,21 @@ export function lazy<T>(fn: () => CoderType<T>): CoderType<T> {
  * const s = P.struct({ f: P.flag(new Uint8Array([0x0, 0x1])), f2: P.flagged('f', P.U32BE) });
  * ```
  */
-export const flag = (flagValue: TArg<Bytes>, xor = false): CoderType<boolean | undefined> => {
+export const flag = (flagValue: Bytes, xor = false): CoderType<boolean | undefined> => {
   if (!isBytes(flagValue))
     throw new TypeError(`flag/flagValue: expected Uint8Array, got ${typeof flagValue}`);
   // Empty markers cannot distinguish presence from absence, so one boolean state is lost.
   if (flagValue.length === 0) throw new Error('flag/flagValue: empty marker');
   if (typeof xor !== 'boolean')
     throw new TypeError(`flag/xor: expected boolean, got ${typeof xor}`);
-  const marker = Uint8Array.from(flagValue) as TRet<Bytes>;
+  const marker = Uint8Array.from(flagValue) as Bytes;
   return wrap({
     // Marker flags encode one state as empty, so encoded length depends on the boolean value.
     size: undefined,
-    encodeStream: (w: TArg<Writer>, value: boolean | undefined) => {
+    encodeStream: (w: Writer, value: boolean | undefined) => {
       if (!!value !== xor) w.bytes(marker);
     },
-    decodeStream: (r: TArg<Reader>): boolean | undefined => {
+    decodeStream: (r: Reader): boolean | undefined => {
       let hasFlag = r.leftBytes >= marker.length;
       if (hasFlag) {
         hasFlag = equalBytes(r.bytes(marker.length, true), marker);
@@ -2172,7 +2153,7 @@ export const flag = (flagValue: TArg<Bytes>, xor = false): CoderType<boolean | u
  * Contextual stream coders cannot be compared as standalone bytes, so normalizing coders must
  * receive a decoder-canonical default. NaN is the exception because it cannot equal itself.
  */
-function validateDefaultSlot<T>(r: TArg<Reader>, value: T, def: T): void {
+function validateDefaultSlot<T>(r: Reader, value: T, def: T): void {
   const valueObj = value !== null && typeof value === 'object' && !isBytes(value);
   const defObj = def !== null && typeof def === 'object' && !isBytes(def);
   const nan =
@@ -2221,7 +2202,7 @@ export function flagged<T>(
   if (!isCoder(inner)) throw new TypeError(`flagged: invalid inner value ${inner}`);
   const hasDef = def !== undefined;
   return wrap({
-    encodeStream: (w: TArg<Writer>, value: Option<T>) => {
+    encodeStream: (w: Writer, value: Option<T>) => {
       if (typeof path === 'string') {
         if (Path.resolve((w as _Writer).stack, path)) inner.encodeStream(w, value);
         else if (hasDef) inner.encodeStream(w, def);
@@ -2233,7 +2214,7 @@ export function flagged<T>(
         else if (hasDef) inner.encodeStream(w, def);
       }
     },
-    decodeStream: (r: TArg<Reader>): Option<T> => {
+    decodeStream: (r: Reader): Option<T> => {
       let hasFlag = false;
       if (typeof path === 'string') hasFlag = !!Path.resolve((r as _Reader).stack, path);
       else hasFlag = path.decodeStream(r);
@@ -2278,14 +2259,14 @@ export function optional<T>(
       hasDef && flag.size !== undefined && inner.size !== undefined
         ? flag.size + inner.size
         : undefined,
-    encodeStream: (w: TArg<Writer>, value: Option<T>) => {
+    encodeStream: (w: Writer, value: Option<T>) => {
       // Falsy values like 0 are valid payloads/defaults; only undefined means absent.
       const present = value !== undefined;
       flag.encodeStream(w, present);
       if (present) inner.encodeStream(w, value);
       else if (hasDef) inner.encodeStream(w, def);
     },
-    decodeStream: (r: TArg<Reader>): Option<T> => {
+    decodeStream: (r: Reader): Option<T> => {
       if (flag.decodeStream(r)) return inner.decodeStream(r);
       else if (hasDef) validateDefaultSlot(r, inner.decodeStream(r), def!);
       return;
@@ -2314,8 +2295,8 @@ export function magic<T>(inner: CoderType<T>, constant: T, check = true): CoderT
     throw new TypeError(`magic: expected boolean, got ${typeof check}`);
   return wrap({
     size: inner.size,
-    encodeStream: (w: TArg<Writer>, _value: undefined) => inner.encodeStream(w, constant),
-    decodeStream: (r: TArg<Reader>): undefined => {
+    encodeStream: (w: Writer, _value: undefined) => inner.encodeStream(w, constant),
+    decodeStream: (r: Reader): undefined => {
       const value = inner.decodeStream(r);
       // check=false still consumes the encoded field but intentionally skips constant comparison.
       // Generic object equality would need deep-equal semantics, and decoded structs are fresh
@@ -2349,7 +2330,7 @@ export function magic<T>(inner: CoderType<T>, constant: T, check = true): CoderT
  * const magicBytes = P.magicBytes('MAGIC');
  * ```
  */
-export const magicBytes = (constant: TArg<Bytes | string>): CoderType<undefined> => {
+export const magicBytes = (constant: Bytes | string): CoderType<undefined> => {
   if (typeof constant !== 'string' && !isBytes(constant))
     throw new TypeError(`magicBytes: expected Uint8Array or string, got ${typeof constant}`);
   const c = typeof constant === 'string' ? utf8.decode(constant) : Uint8Array.from(constant);
@@ -2376,10 +2357,10 @@ export function constant<T>(c: T): CoderType<T> {
   return wrap({
     // Constants validate state but do not consume bytes, so fixed-size compositions can stay fixed.
     size: 0,
-    encodeStream: (_w: TArg<Writer>, value: T) => {
+    encodeStream: (_w: Writer, value: T) => {
       if (value !== c) throw new TypeError(`constant: invalid value ${value} (exp: ${c})`);
     },
-    decodeStream: (_r: TArg<Reader>): T => c,
+    decodeStream: (_r: Reader): T => c,
   });
 }
 
@@ -2431,7 +2412,7 @@ export function struct<T extends Record<string, any>>(
   }
   return wrap({
     size: sizeof(coders),
-    encodeStream: (w: TArg<Writer>, value: StructInput<T>) => {
+    encodeStream: (w: Writer, value: StructInput<T>) => {
       const _w = w as _Writer;
       _w.pushObj(value, () => {
         for (const name in fields) {
@@ -2441,7 +2422,7 @@ export function struct<T extends Record<string, any>>(
         }
       });
     },
-    decodeStream: (r: TArg<Reader>): StructInput<T> => {
+    decodeStream: (r: Reader): StructInput<T> => {
       const res: Partial<T> = {};
       const _r = r as _Reader;
       _r.pushObj(res, () => {
@@ -2488,7 +2469,7 @@ export function tuple<
   }
   return wrap({
     size: sizeof(fields),
-    encodeStream: (w: TArg<Writer>, value: O) => {
+    encodeStream: (w: Writer, value: O) => {
       // TODO: fix types
       if (!Array.isArray(value)) throw w.err(`tuple: invalid value ${value}`);
       const _w = w as _Writer;
@@ -2500,7 +2481,7 @@ export function tuple<
         }
       });
     },
-    decodeStream: (r: TArg<Reader>): O => {
+    decodeStream: (r: Reader): O => {
       const res: any = [];
       const _r = r as _Reader;
       _r.pushObj(res, () => {
@@ -2548,7 +2529,7 @@ export function array<T>(len: Length, inner: CoderType<T>): CoderType<T[]> {
   // Constructor argument validation uses TypeError.
   // Array data failures still come from reader/writer errors.
   if (!isCoder(inner)) throw new TypeError(`array: invalid inner value ${inner}`);
-  const terminator = isBytes(len) ? (Uint8Array.from(len) as TRet<Bytes>) : undefined;
+  const terminator = isBytes(len) ? (Uint8Array.from(len) as Bytes) : undefined;
   // By construction length is inside array (otherwise there will be various incorrect stack states)
   // But forcing users always write '..' seems like bad idea. Also, breaking change.
   const _length = lengthCoder(typeof len === 'string' ? `../${len}` : terminator || len);
@@ -2563,7 +2544,7 @@ export function array<T>(len: Length, inner: CoderType<T>): CoderType<T[]> {
   return wrap({
     // `size: 0` is a valid fixed-size hint and must compose through arrays/tuples/structs.
     size: typeof len === 'number' && inner.size !== undefined ? len * inner.size : undefined,
-    encodeStream: (w: TArg<Writer>, value: T[]) => {
+    encodeStream: (w: Writer, value: T[]) => {
       const _w = w as _Writer;
       _w.pushObj(value, () => {
         if (!terminator) _length.encodeStream(w, value.length);
@@ -2587,7 +2568,7 @@ export function array<T>(len: Length, inner: CoderType<T>): CoderType<T[]> {
       });
       if (terminator) w.bytes(terminator);
     },
-    decodeStream: (r: TArg<Reader>): T[] => {
+    decodeStream: (r: Reader): T[] => {
       const res: T[] = [];
       const _r = r as _Reader;
       _r.pushObj(res, () => {
@@ -2689,11 +2670,11 @@ export function map<T>(inner: CoderType<T>, variants: Record<string, T>): CoderT
   }
   return wrap({
     size: inner.size,
-    encodeStream: (w: TArg<Writer>, value: string) => {
+    encodeStream: (w: Writer, value: string) => {
       if (!variantValues.has(value)) throw w.err(`Map: unknown variant: ${value}`);
       inner.encodeStream(w, variantValues.get(value)!);
     },
-    decodeStream: (r: TArg<Reader>): string => {
+    decodeStream: (r: Reader): string => {
       const variant = inner.decodeStream(r);
       const name = variantNames.get(variant);
       if (name === undefined)
@@ -2763,14 +2744,14 @@ export function tag<
   if (!dynamic && dataSize !== undefined) size = tag.size! + dataSize;
   return wrap({
     size,
-    encodeStream: (w: TArg<Writer>, value: T) => {
+    encodeStream: (w: Writer, value: T) => {
       const { TAG, data } = value;
       const dataType = variantCoders.get(TAG as any);
       if (!dataType) throw w.err(`Tag: invalid tag ${TAG.toString()}`);
       tag.encodeStream(w, TAG as any);
       dataType.encodeStream(w, data);
     },
-    decodeStream: (r: TArg<Reader>): T => {
+    decodeStream: (r: Reader): T => {
       const TAG = tag.decodeStream(r);
       const dataType = variantCoders.get(TAG);
       if (!dataType) throw r.err(`Tag: invalid tag ${TAG}`);
@@ -2880,13 +2861,13 @@ export function bitset<Names extends readonly string[]>(
   return wrap({
     // Padded and byte-aligned bitsets consume whole bytes, so fixed-size compositions can stay fixed.
     size: pad || names.length % 8 === 0 ? Math.ceil(names.length / 8) : undefined,
-    encodeStream: (w: TArg<Writer>, value: Record<Names[number], boolean>) => {
+    encodeStream: (w: Writer, value: Record<Names[number], boolean>) => {
       const vals = value as Record<string, boolean>;
       for (let i = 0; i < names.length; i++)
         w.bits(hasOwn(vals, names[i]) ? +vals[names[i]] : 0, 1);
       if (pad && names.length % 8) w.bits(0, 8 - (names.length % 8));
     },
-    decodeStream: (r: TArg<Reader>): Record<Names[number], boolean> => {
+    decodeStream: (r: Reader): Record<Names[number], boolean> => {
       const out: Record<string, boolean> = {};
       for (let i = 0; i < names.length; i++) out[names[i]] = !!r.bits(1);
       if (pad && names.length % 8) {
@@ -2933,10 +2914,10 @@ function padByte(label: string, padFn: PadFn, i: number, err: (msg: string) => E
     throw err(`${label}: wrong padding byte at ${i}: ${value}`);
   return value;
 }
-function writePadding(label: string, w: TArg<Writer>, padFn: PadFn, len: number): void {
+function writePadding(label: string, w: Writer, padFn: PadFn, len: number): void {
   for (let i = 0; i < len; i++) w.byte(padByte(label, padFn, i, (msg) => w.err(msg)));
 }
-function checkPadding(label: string, r: TArg<Reader>, padFn: PadFn, len: number): void {
+function checkPadding(label: string, r: Reader, padFn: PadFn, len: number): void {
   const padding = r.bytes(len);
   for (let i = 0; i < padding.length; i++) {
     const expected = padByte(label, padFn, i, (msg) => r.err(msg));
@@ -2979,12 +2960,12 @@ export function padLeft<T>(
   const size = inner.size;
   return wrap({
     size: size + padLength(blockSize, size),
-    encodeStream: (w: TArg<Writer>, value: T) => {
+    encodeStream: (w: Writer, value: T) => {
       const padBytes = padLength(blockSize, size);
       writePadding('padLeft', w, _padFn, padBytes);
       inner.encodeStream(w, value);
     },
-    decodeStream: (r: TArg<Reader>): T => {
+    decodeStream: (r: Reader): T => {
       checkPadding('padLeft', r, _padFn, padLength(blockSize, size));
       return inner.decodeStream(r);
     },
@@ -3024,14 +3005,14 @@ export function padRight<T>(
   return wrap({
     // `size: 0` is fixed-size and should pad as zero bytes; only undefined means dynamic.
     size: size === undefined ? undefined : size + padLength(blockSize, size),
-    encodeStream: (w: TArg<Writer>, value: T) => {
+    encodeStream: (w: Writer, value: T) => {
       const _w = w as _Writer;
       const pos = _w.pos;
       inner.encodeStream(w, value);
       const padBytes = padLength(blockSize, _w.pos - pos);
       writePadding('padRight', w, _padFn, padBytes);
     },
-    decodeStream: (r: TArg<Reader>): T => {
+    decodeStream: (r: Reader): T => {
       const start = r.pos;
       const res = inner.decodeStream(r);
       checkPadding('padRight', r, _padFn, padLength(blockSize, r.pos - start));
@@ -3072,13 +3053,13 @@ export function pointer<T>(
     // Size only describes the in-place pointer slot
     // so surrounding structs/arrays can lay out the fixed section before pointed data.
     size: sized ? ptr.size : undefined,
-    encodeStream: (w: TArg<Writer>, value: T) => {
+    encodeStream: (w: Writer, value: T) => {
       const _w = w as _Writer;
       const start = _w.pos;
       ptr.encodeStream(w, 0);
       _w.ptrs.push({ pos: start, ptr, buffer: inner.encode(value) });
     },
-    decodeStream: (r: TArg<Reader>): T => {
+    decodeStream: (r: Reader): T => {
       const ptrVal = ptr.decodeStream(r);
       (r as _Reader)._enablePointers();
       return inner.decodeStream(r.offsetReader(ptrVal));
