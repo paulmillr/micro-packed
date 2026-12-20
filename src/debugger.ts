@@ -160,9 +160,10 @@ export function table(data: any[]): void {
   const str = (v: any) => (v === undefined ? '' : '' + v);
   const pad = (s: string, width: number) =>
     `${s}${''.padEnd(Math.max(0, width - chrWidth(s)), ' ')}`;
-  let widths: Record<string, number> = {};
+  const hasOwn = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
+  let widths: Record<string, number> = Object.create(null);
   for (let elm of data) {
-    for (let k in elm) {
+    for (let k of Object.keys(elm)) {
       widths[k] = Math.max(
         widths[k] || 0,
         chrWidth(str(k)),
@@ -178,7 +179,7 @@ export function table(data: any[]): void {
   res.push(wrap(` ${columns.map((c) => `${bold}${pad(c, widths[c])}`).join(padding)}${reset}`, 3));
   for (let idx = 0; idx < data.length; idx++) {
     const elm = data[idx];
-    const row = columns.map((i) => str(elm[i]).split(nl));
+    const row = columns.map((i) => str(hasOwn(elm, i) ? elm[i] : undefined).split(nl));
     let message = [...Array(Math.max(...row.map((i) => i.length))).keys()]
       .map((line) => row.map((c, i) => pad(str(c[line]), widths[columns[i]])))
       .map((line, _) => wrap(` ${line.join(padding)} `, 1))

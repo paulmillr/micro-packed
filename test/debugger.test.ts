@@ -219,4 +219,18 @@ it('PSBT1', () => {
 
 // TODO:
 // P.array(null, P.U16) -> bad error, hard to debug
+it('table: handles Object.prototype column names without NaN widths or inherited values', () => {
+  const logs: string[] = [];
+  const origLog = console.log;
+  console.log = (...args: any[]) => logs.push(args.join(' '));
+  try {
+    PD.table([{ toString: 'hello', name: 'world' }, { name: 'second' }]);
+  } finally {
+    console.log = origLog;
+  }
+  const output = logs.join('\n');
+  eql(output.includes('────────'), true);
+  eql(output.includes('function toString'), false);
+});
+
 it.runWhen(import.meta.url);
